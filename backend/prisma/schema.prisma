@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  VIEWER
+  ORGANIZER
+  CONTROLLER
+  ADMIN
+}
+
+enum TicketStatus {
+  VALID
+  USED
+}
+
+model Users {
+  id              Int               @id @default(autoincrement())
+  fullName        String
+  email           String            @unique
+  password        String            @default("1234")
+  role            Role              @default(VIEWER)
+  balance         Int               @default(0)
+  createdAt       DateTime          @default(now())
+  events          Events[]
+  tickets         Tickets[]
+  checkInLogs     CheckInLogs[]
+  loginLogs       LoginLogs[]
+  purchaseHistory PurchaseHistory[]
+}
+
+model Events {
+  id          Int           @id @default(autoincrement())
+  title       String
+  description String
+  venue       String
+  coverUrl    String        @default("")
+  eventDate   DateTime
+  organizerId Int
+  organizer   Users         @relation(fields: [organizerId], references: [id])
+  tiers       TicketTiers[]
+  tickets     Tickets[]
+  createdAt   DateTime      @default(now())
+}
+
+model TicketTiers {
+  id             Int       @id @default(autoincrement())
+  eventId        Int
+  event          Events    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name           String
+  price          Int
+  totalSeats     Int
+  availableSeats Int
+  tickets        Tickets[]
+}
+
+model Tickets {
+  id          Int           @id @default(autoincrement())
+  qrToken     String        @unique
+  status      TicketStatus  @default(VALID)
+  eventId     Int
+  event       Events        @relation(fields: [eventId], references: [id])
+  tierId      Int
+  tier        TicketTiers   @relation(fields: [tierId], references: [id])
+  viewerId    Int
+  viewer      Users         @relation(fields: [viewerId], references: [id])
+  purchasedAt DateTime      @default(now())
+  usedAt      DateTime?
+  checkInLogs CheckInLogs[]
+}
+
+model CheckInLogs {
+  id           Int      @id @default(autoincrement())
+  ticketId     Int?
+  ticket       Tickets? @relation(fields: [ticketId], references: [id])
+  scannedToken String
+  controllerId Int
+  controller   Users    @relation(fields: [controllerId], references: [id])
+  isValid      Boolean
+  message      String
+  scannedAt    DateTime @default(now())
+}
+
+model LoginLogs {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       Users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName   String
+  email      String
+  role       Role
+  loggedInAt DateTime @default(now())
+}
+
+model PurchaseHistory {
+  id          Int      @id @default(autoincrement())
+  ticketId    Int
+  qrToken     String
+  viewerId    Int
+  viewer      Users    @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerName  String
+  viewerLogin String
+  eventTitle  String
+  tierName    String
+  price       Int
+  purchasedAt DateTime @default(now())
+}
+
